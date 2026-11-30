@@ -1,81 +1,115 @@
 
-# Generate a simple Truchet tile pattern
+# Truchet Tiles: Black and White Pattern Study
+# A generative geometry experiment using R and ggplot2
 
 library(ggplot2)
 
-# Set grid dimensions
-n <- 10
+# 1. Set the grid size
+n <- 12
 
-# Create grid positions
+# 2. Create a square grid of tiles
 tiles <- expand.grid(
-  x = 1:n,
-  y = 1:n
+  x = 0:(n - 1),
+  y = 0:(n - 1)
 )
 
-# Assign random orientations
-set.seed(42)
+# 3. Create a deliberate, symmetrical tile arrangement
+center <- (n - 1) / 2
 
-tiles$orientation <- sample(
-  c(0, 1),
-  nrow(tiles),
-  replace = TRUE
-)
+dx <- abs(tiles$x - center)
+dy <- abs(tiles$y - center)
 
-# Define tile curves
-make_tile <- function(x, y, orientation) {
+ring <- floor(pmax(dx, dy))
+
+tiles$orientation <- (ring + floor((tiles$x + tiles$y) / 3)) %% 2
+
+# 4. Generate the curved lines for each tile
+make_tile <- function(x, y, orientation, id) {
 
   t <- seq(0, pi / 2, length.out = 40)
 
   if (orientation == 0) {
-    data.frame(
-      x = c(x + 0.5 * cos(t),
-            x + 1 - 0.5 * cos(t)),
-      y = c(y + 0.5 * sin(t),
-            y + 1 - 0.5 * sin(t))
+    centers <- list(
+      c(x, y),
+      c(x + 1, y + 1)
     )
+
+    starts <- c(0, pi)
+
   } else {
-    data.frame(
-      x = c(x + 0.5 * cos(t),
-            x + 1 - 0.5 * cos(t)),
-      y = c(y + 1 - 0.5 * sin(t),
-            y + 0.5 * sin(t))
+    centers <- list(
+      c(x + 1, y),
+      c(x, y + 1)
     )
+
+    starts <- c(pi / 2, 3 * pi / 2)
   }
+
+  arcs <- lapply(1:2, function(j) {
+
+    theta <- starts[j] + t
+
+    data.frame(
+      x = centers[[j]][1] + 0.5 * cos(theta),
+      y = centers[[j]][2] + 0.5 * sin(theta),
+      group = paste(id, j, sep = "_")
+    )
+  })
+
+  do.call(rbind, arcs)
 }
 
-# Draw tile patterns
-curves <- do.call(
-  rbind,
-  lapply(seq_len(nrow(tiles)), function(i) {
+# 5. Build all the curves
+curve_list <- lapply(
+  seq_len(nrow(tiles)),
+  function(i) {
     make_tile(
       tiles$x[i],
       tiles$y[i],
-      tiles$orientation[i]
+      tiles$orientation[i],
+      i
     )
-  })
+  }
 )
 
-# Add curve identifiers
-curves$group <- rep(
-  seq_len(nrow(tiles)),
-  each = 80
-)
+curves <- do.call(rbind, curve_list)
 
-# Create artwork
-artwork <- ggplot() +
+# 6. Draw the black-and-white composition
+p <- ggplot() +
   geom_path(
     data = curves,
     aes(x = x, y = y, group = group),
     color = "black",
-    linewidth = 0.7
+    linewidth = 0.85,
+    lineend = "round"
   ) +
-  coord_equal() +
+  coord_equal(
+    xlim = c(0, n),
+    ylim = c(0, n),
+    expand = FALSE
+  ) +
   theme_void() +
   theme(
     plot.background = element_rect(
       fill = "white",
       color = NA
-    )
+    ),
+    panel.background = element_rect(
+      fill = "white",
+      color = NA
+    ),
+    plot.margin = margin(15, 15, 15, 15)
   )
 
-print(artwork)
+# 7. Display the pattern
+print(p)
+
+# 8. Save the generated image
+ggsave(
+  "truchet_pattern.png",
+  plot = p,
+  width = 8,
+  height = 8,
+  dpi = 300,
+  bg = "white"
+)
